@@ -387,3 +387,75 @@ repositories:
 	assert.Equal(t, 1, len(chartVersions))
 	assert.Equal(t, expected, chartVersions["private/prometheus@11.12.0"])
 }
+
+// Helm v4 fails `helm repo update` if an OCI registry is configured, which
+// must not get in the way of checking the charts of the other repositories
+func TestVersionCheckOCI(t *testing.T) {
+	c, err := InitChartfile(filepath.Join(t.TempDir(), Filename))
+	require.NoError(t, err)
+
+	require.NoError(t, c.AddRepos(Repo{Name: "karpenter", URL: "oci://public.ecr.aws/karpenter"}))
+	c.Manifest.Requires = append(c.Manifest.Requires,
+		Requirement{Chart: "stable/prometheus", Version: "11.12.0"},
+		Requirement{Chart: "karpenter/karpenter", Version: "v0.27.1"},
+	)
+
+	chartVersions, err := c.VersionCheck("")
+	require.NoError(t, err)
+	require.Len(t, chartVersions, 2)
+
+	assert.Equal(t, "11.12.1", chartVersions["stable/prometheus@11.12.0"].LatestVersion.Version)
+
+	// OCI registries can't be searched, so the current version is reported
+	notFound := ChartSearchVersion{
+		Name:        "karpenter/karpenter",
+		Version:     "v0.27.1",
+		Description: "search did not return 1 version",
+	}
+	assert.Equal(t, RequiresVersionInfo{
+		Name:                       "karpenter/karpenter",
+		CurrentVersion:             "v0.27.1",
+		UsingLatestVersion:         true,
+		LatestVersion:              notFound,
+		LatestMatchingMajorVersion: notFound,
+		LatestMatchingMinorVersion: notFound,
+	}, chartVersions["karpenter/karpenter@v0.27.1"])
+}
+
+// Helm v4 fails `helm repo update` if any of the repositories can't be
+// updated. Repositories no chart is required from must not break others.
+func TestUnusedBrokenRepo(t *testing.T) {
+	tempDir := t.TempDir()
+	c, err := InitChartfile(filepath.Join(tempDir, Filename))
+	require.NoError(t, err)
+
+	require.NoError(t, c.AddRepos(Repo{Name: "broken", URL: "https://broken.invalid/charts"}))
+
+	require.NoError(t, c.Add([]string{"stable/prometheus@11.12.1"}, ""))
+	assert.FileExists(t, filepath.Join(tempDir, "charts", "prometheus", "Chart.yaml"))
+
+	chartVersions, err := c.VersionCheck("")
+	require.NoError(t, err)
+	assert.Equal(t, "11.12.1", chartVersions["stable/prometheus@11.12.1"].LatestVersion.Version)
+}
+
+// A chart that is already vendored needs nothing from its repository, so that
+// repository being unreachable must not prevent pulling other charts
+func TestVendoredChartFromBrokenRepo(t *testing.T) {
+	tempDir := t.TempDir()
+	c, err := InitChartfile(filepath.Join(tempDir, Filename))
+	require.NoError(t, err)
+	require.NoError(t, c.Add([]string{"stable/prometheus@11.12.1"}, ""))
+
+	// The repository of the vendored chart goes away
+	require.NoError(t, c.AddRepos(Repo{Name: "broken", URL: "https://broken.invalid/charts"}))
+	c.Manifest.Requires[0].Chart = "broken/prometheus"
+
+	c.Manifest.Requires = append(c.Manifest.Requires, Requirement{
+		Chart:     "stable/prometheus",
+		Version:   "11.12.0",
+		Directory: "other",
+	})
+	require.NoError(t, c.Vendor(false, ""))
+	assert.FileExists(t, filepath.Join(tempDir, "charts", "other", "Chart.yaml"))
+}
