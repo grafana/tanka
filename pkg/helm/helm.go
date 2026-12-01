@@ -143,14 +143,7 @@ func (e ExecHelm) Pull(chart, version string, opts PullOpts) error {
 
 // RepoUpdate implements Helm.RepoUpdate
 func (e ExecHelm) RepoUpdate(opts Opts) error {
-	// OCI registries do not use the traditional `helm repo update` mechanism;
-	// they are pulled directly by URL, so skip them here.
-	var repos []Repo
-	for _, r := range opts.Repositories {
-		if !strings.HasPrefix(r.URL, "oci://") {
-			repos = append(repos, r)
-		}
-	}
+	repos := indexRepos(opts.Repositories)
 	if len(repos) == 0 {
 		return nil
 	}
@@ -194,7 +187,26 @@ func (e ExecHelm) SearchRepo(chart, currVersion string, opts Opts) (ChartSearchV
 		fmt.Sprintf("~%s", currVersion),  // Latest matching minor version 1.1.X
 	}
 
-	repoFile, err := writeRepoTmpFile(opts.Repositories)
+	// Only the repository of the chart itself is of interest. Helm v4 fails
+	// `helm repo update` as soon as a single repository can't be updated, so
+	// don't let unrelated repositories get in the way.
+	var repos []Repo
+	for _, r := range indexRepos(opts.Repositories) {
+		if r.Name == parseReqRepo(chart) {
+			repos = append(repos, r)
+		}
+	}
+	if len(repos) == 0 {
+		// Nothing `helm search repo` could find, e.g. the chart lives in an OCI registry
+		log.Debug().Msgf("no searchable repository for %s", chart)
+		var chartVersions ChartSearchVersions
+		for range searchVersions {
+			chartVersions = append(chartVersions, noSearchResult(chart, currVersion))
+		}
+		return chartVersions, nil
+	}
+
+	repoFile, err := writeRepoTmpFile(repos)
 	if err != nil {
 		return nil, err
 	}
@@ -240,18 +252,37 @@ func (e ExecHelm) SearchRepo(chart, currVersion string, opts Opts) (ChartSearchV
 
 		if len(chartVersion) != 1 {
 			log.Debug().Msgf("helm search repo for %s did not return 1 version : %+v", chart, chartVersion)
-			chartVersions = append(chartVersions, ChartSearchVersion{
-				Name:        chart,
-				Version:     currVersion,
-				AppVersion:  "",
-				Description: "search did not return 1 version",
-			})
+			chartVersions = append(chartVersions, noSearchResult(chart, currVersion))
 		} else {
 			chartVersions = append(chartVersions, chartVersion...)
 		}
 	}
 
 	return chartVersions, nil
+}
+
+// noSearchResult is the placeholder used when no single newer version of a
+// chart could be determined
+func noSearchResult(chart, currVersion string) ChartSearchVersion {
+	return ChartSearchVersion{
+		Name:        chart,
+		Version:     currVersion,
+		AppVersion:  "",
+		Description: "search did not return 1 version",
+	}
+}
+
+// indexRepos returns the repositories that are synced using `helm repo
+// update`. OCI registries are not: their charts are pulled directly by URL,
+// and Helm v4 fails `helm repo update` if one of them is configured.
+func indexRepos(repos []Repo) []Repo {
+	var out []Repo
+	for _, r := range repos {
+		if !strings.HasPrefix(r.URL, "oci://") {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // cmd returns a prepared exec.Cmd to use the `helm` binary
