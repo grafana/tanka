@@ -131,7 +131,10 @@ func (c Charts) Vendor(prune bool, repoConfigPath string) error {
 
 	expectedDirs := make(map[string]bool)
 
-	repositoriesUpdated := false
+	// Repositories are only synced once a chart actually has to be pulled from
+	// them: Helm v4 fails `helm repo update` as soon as a single repository
+	// can't be updated, which must not affect charts of other repositories.
+	syncedRepos := make(map[string]bool)
 	log.Info().Msg("Vendoring...")
 	for _, r := range c.Manifest.Requires {
 		chartSubDir := parseReqName(r.Chart)
@@ -181,17 +184,24 @@ func (c Charts) Vendor(prune bool, repoConfigPath string) error {
 			}
 		}
 
-		if !repositoriesUpdated {
-			log.Info().Msg("Syncing Repositories ...")
-			if err := c.Helm.RepoUpdate(Opts{Repositories: repositories}); err != nil {
-				return err
-			}
-			repositoriesUpdated = true
-		}
-		log.Info().Msg("Pulling Charts ...")
-		if repoName := parseReqRepo(r.Chart); !repositories.HasName(repoName) {
+		repoName := parseReqRepo(r.Chart)
+		if !repositories.HasName(repoName) {
 			return fmt.Errorf("repository %q not found for chart %q", repoName, r.Chart)
 		}
+		if !syncedRepos[repoName] {
+			log.Info().Msgf("Syncing Repository %s ...", repoName)
+			var repo Repos
+			for _, x := range repositories {
+				if x.Name == repoName {
+					repo = append(repo, x)
+				}
+			}
+			if err := c.Helm.RepoUpdate(Opts{Repositories: repo}); err != nil {
+				return err
+			}
+			syncedRepos[repoName] = true
+		}
+		log.Info().Msg("Pulling Charts ...")
 		err := c.Helm.Pull(r.Chart, r.Version, PullOpts{
 			Destination:      dir,
 			ExtractDirectory: r.Directory,
