@@ -1,6 +1,8 @@
 package goimpl
 
 import (
+	"fmt"
+
 	"github.com/google/go-jsonnet"
 	"github.com/grafana/tanka/pkg/jsonnet/implementations/types"
 )
@@ -29,4 +31,22 @@ func (i *JsonnetGoImplementation) MakeEvaluator(importPaths []string, extCode ma
 
 		path: i.Path,
 	}
+}
+
+var _ types.NativeFunctionsImplementation = (*JsonnetGoImplementation)(nil)
+
+func (i *JsonnetGoImplementation) MakeEvaluatorWithNativeFunctions(importPaths []string, extCode map[string]string, tlaCode map[string]string, maxStack int, nativeFunctions []*jsonnet.NativeFunction) (types.JsonnetEvaluator, error) {
+	vm := MakeRawVM(importPaths, extCode, tlaCode, maxStack)
+	for idx, nf := range nativeFunctions {
+		if nf == nil {
+			return nil, fmt.Errorf("nil native function at index %d", idx)
+		}
+		vm.NativeFunction(nf)
+	}
+
+	return &JsonnetGoVM{
+		vm: vm,
+
+		path: i.Path,
+	}, nil
 }
