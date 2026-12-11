@@ -2,6 +2,27 @@
 
 For releases from v0.24.0 to v0.28.3, you can find the changelog in the GitHub releases: https://github.com/grafana/tanka/releases
 
+## [0.41.0](https://github.com/grafana/tanka/compare/v0.40.2...v0.41.0) (2026-12-11)
+
+
+### 🎉 Features
+
+* **helm:** support Helm v4 ([#2376](https://github.com/grafana/tanka/issues/2376)) ([225bb96](https://github.com/grafana/tanka/commit/225bb966720b3e3931b9ac6b3350dd339cc9508e))
+
+
+### 🐛 Bug Fixes
+
+* **security/unknown/acceptance-tests:** update go toolchain directive to v1.27.5 [security] ([#2378](https://github.com/grafana/tanka/issues/2378)) ([b7d5ad7](https://github.com/grafana/tanka/commit/b7d5ad705e7c4655f5b165066c8238020416ee81))
+* **security/unknown/acceptance-tests:** update module golang.org/x/net to v0.64.0 [security] ([#2380](https://github.com/grafana/tanka/issues/2380)) ([5e9fd8c](https://github.com/grafana/tanka/commit/5e9fd8c6f8c3e9534bfdaffa8572c32da729cd3a))
+* **security/unknown/:** update module golang.org/x/net to v0.64.0 [security] ([#2379](https://github.com/grafana/tanka/issues/2379)) ([95eb9db](https://github.com/grafana/tanka/commit/95eb9dbac1b3d831326081098a2c52c5b99ad359))
+
+
+### 🔧 Miscellaneous Chores
+
+* **deps:** update actions/setup-go action to v7.1.0 ([#2374](https://github.com/grafana/tanka/issues/2374)) ([ff09a27](https://github.com/grafana/tanka/commit/ff09a27ba376d521c7ad6f3eeba93695b2183292))
+* **deps:** update actions/setup-node action to v7.1.0 ([#2357](https://github.com/grafana/tanka/issues/2357)) ([d7b4f0e](https://github.com/grafana/tanka/commit/d7b4f0e9ae53bb27a2e5e29c1f521a944b5fea41))
+* **deps:** update ca trust base images [security] (patch) ([#2371](https://github.com/grafana/tanka/issues/2371)) ([aef295d](https://github.com/grafana/tanka/commit/aef295d27c5bca349a605514ecaeaa541d947f52))
+
 ## [0.40.2](https://github.com/grafana/tanka/compare/v0.40.1...v0.40.2) (2026-11-11)
 
 
