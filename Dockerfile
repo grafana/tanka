@@ -21,7 +21,7 @@ RUN apk add --no-cache 'ca-certificates>=20261020-r0' git make bash &&\
 
 FROM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS helm
 WORKDIR /tmp/helm
-ARG HELM_VERSION=3.22.1
+ARG HELM_VERSION=3.22.2
 RUN apk add --no-cache 'ca-certificates>=20261020-r0' jq curl && \
     update-ca-certificates
 RUN export OS=$(go env GOOS) && \
