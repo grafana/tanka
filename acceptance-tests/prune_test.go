@@ -63,6 +63,30 @@ func TestPrune(t *testing.T) {
 	runCmd(t, tmpDir, "kubectl", "--namespace", nsB, "get", "configmap", "demo-b")
 }
 
+func TestDiffWithPruneTarget(t *testing.T) {
+	tmpDir := pruneSetup(t)
+
+	untargeted := getCmdOutput(t, tmpDir, "tk", "diff", "environments/default",
+		"--with-prune", "--exit-zero")
+	require.Contains(t, untargeted, "-  name: demo-a")
+	require.Contains(t, untargeted, "-  name: demo-orphan")
+
+	kept := getCmdOutput(t, tmpDir, "tk", "diff", "environments/default",
+		"--with-prune", "--target", "ConfigMap/demo-b")
+	require.Contains(t, kept, "No differences.")
+
+	orphan := getCmdOutput(t, tmpDir, "tk", "diff", "environments/default",
+		"--with-prune", "--target", "ConfigMap/demo-orphan", "--exit-zero")
+	require.Contains(t, orphan, "-  name: demo-orphan")
+	require.NotContains(t, orphan, "-  name: demo-a")
+	require.NotContains(t, orphan, "-  name: demo-b")
+	require.NotContains(t, orphan, "-kind: Namespace")
+
+	unknownKind := getCmdOutput(t, tmpDir, "tk", "diff", "environments/default",
+		"--with-prune", "--target", "UnknownKind/.*")
+	require.Contains(t, unknownKind, "No differences.")
+}
+
 func TestPruneNamespace(t *testing.T) {
 	tmpDir := pruneSetup(t)
 
