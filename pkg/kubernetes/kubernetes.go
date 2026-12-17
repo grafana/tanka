@@ -6,6 +6,7 @@ import (
 	"github.com/grafana/tanka/internal/telemetry"
 	"github.com/grafana/tanka/pkg/kubernetes/client"
 	"github.com/grafana/tanka/pkg/kubernetes/manifest"
+	"github.com/grafana/tanka/pkg/process"
 	"github.com/grafana/tanka/pkg/spec/v1alpha1"
 )
 
@@ -83,6 +84,9 @@ type DiffOpts struct {
 	Summarize bool
 	// Find orphaned resources and include them in the diff
 	WithPrune bool
+
+	// Filters restricts the prune preview to the targets used to select state.
+	Filters process.Matchers
 
 	// Set the diff-strategy. If unset, the value set in the spec is used
 	Strategy string
