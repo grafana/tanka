@@ -4,8 +4,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"testing"
 
+	gojsonnet "github.com/google/go-jsonnet"
+	"github.com/google/go-jsonnet/ast"
 	"github.com/grafana/tanka/pkg/jsonnet/implementations/binary"
 	"github.com/grafana/tanka/pkg/jsonnet/implementations/goimpl"
 	"github.com/stretchr/testify/assert"
@@ -137,4 +140,60 @@ func TestEvaluateFileWithCachingAndTkImport(t *testing.T) {
 	readCache, err := os.ReadDir(cachePath)
 	require.NoError(t, err)
 	assert.Len(t, readCache, 1)
+}
+
+func TestCloneNativeFunctions(t *testing.T) {
+	nf := &gojsonnet.NativeFunction{Name: "original"}
+	opts := Opts{NativeFunctions: []*gojsonnet.NativeFunction{nf}}
+
+	clone := opts.Clone()
+	clone.NativeFunctions[0] = &gojsonnet.NativeFunction{Name: "replaced"}
+
+	assert.Same(t, nf, opts.NativeFunctions[0])
+	assert.Nil(t, Opts{}.Clone().NativeFunctions)
+}
+
+func TestEvaluateNativeFunctionsWithFileCache(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "jsonnetfile.json"), []byte("{}"), 0o644))
+	file := filepath.Join(dir, "main.jsonnet")
+	require.NoError(t, os.WriteFile(file, []byte(`std.native('sha256')('x')`), 0o644))
+
+	replaced := Opts{NativeFunctions: []*gojsonnet.NativeFunction{{
+		Name:   "sha256",
+		Params: ast.Identifiers{"s"},
+		Func:   func([]any) (any, error) { return "replaced", nil },
+	}}}
+	cachePath := t.TempDir()
+	cacheOpts := func(opts Opts, regexes ...*regexp.Regexp) Opts {
+		opts.CachePath, opts.CachePathRegexes = cachePath, regexes
+		return opts
+	}
+	cacheEntries := func() int {
+		entries, err := os.ReadDir(cachePath)
+		require.NoError(t, err)
+		return len(entries)
+	}
+
+	// prime the cache with the default native function
+	primed, err := EvaluateFile(t.Context(), jsonnetImpl, file, cacheOpts(Opts{}))
+	require.NoError(t, err)
+	assert.NotContains(t, primed, "replaced")
+	require.Equal(t, 1, cacheEntries())
+
+	// an active cache must neither return nor be updated with results of other native functions
+	_, err = EvaluateFile(t.Context(), jsonnetImpl, file, cacheOpts(replaced))
+	require.ErrorContains(t, err, "cannot be combined with CachePath")
+	assert.Equal(t, 1, cacheEntries())
+
+	// paths excluded from the cache evaluate with the replacement
+	excluded, err := EvaluateFile(t.Context(), jsonnetImpl, file, cacheOpts(replaced, regexp.MustCompile("^no-match$")))
+	require.NoError(t, err)
+	assert.JSONEq(t, `"replaced"`, excluded)
+	assert.Equal(t, 1, cacheEntries())
+
+	// the replacement does not leak into the implementation
+	again, err := EvaluateFile(t.Context(), jsonnetImpl, file, cacheOpts(Opts{}))
+	require.NoError(t, err)
+	assert.Equal(t, primed, again)
 }
