@@ -150,6 +150,18 @@ func findEnvsFromJsonnetFiles(ctx context.Context, jsonnetFiles []string, opts F
 					findEnvsChan <- findEnvsOut{err: fmt.Errorf("%s:\n %w", jsonnetFile, err)}
 					continue
 				}
+				if len(list) > 0 {
+					// Namespaces are relative to the project root, not to the working
+					// directory, so keep the root for loading the environment later.
+					root, rootErr := jpath.FindRoot(jsonnetFile)
+					if rootErr != nil {
+						findEnvsChan <- findEnvsOut{err: fmt.Errorf("%s:\n %w", jsonnetFile, rootErr)}
+						continue
+					}
+					for _, e := range list {
+						e.RootDir = root
+					}
+				}
 				filtered := []*v1alpha1.Environment{}
 				// optionally filter
 				if opts.Selector != nil && !opts.Selector.Empty() {

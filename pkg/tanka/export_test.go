@@ -150,6 +150,38 @@ func TestExportEnvironments(t *testing.T) {
 	require.Contains(t, deploymentContent, "  name: updated-again-deployment", "file indentation is most likely no longer 2 spaces")
 }
 
+// https://github.com/grafana/tanka/issues/682
+func TestExportEnvironmentsFromOutsideTheProject(t *testing.T) {
+	envsDir, err := filepath.Abs(filepath.Join("testdata", "test-export-envs"))
+	require.NoError(t, err)
+	outDir := t.TempDir()
+	t.Chdir(t.TempDir())
+
+	envs, err := FindEnvs(t.Context(), envsDir, FindOpts{Selector: labels.Everything()})
+	require.NoError(t, err)
+	require.NotEmpty(t, envs)
+
+	opts := &ExportEnvOpts{
+		Format:    "{{.metadata.namespace}}/{{.metadata.name}}",
+		Extension: "yaml",
+	}
+	opts.Opts.ExtCode = jsonnet.InjectedCode{
+		"deploymentName": "'initial-deployment'",
+		"serviceName":    "'initial-service'",
+	}
+	require.NoError(t, ExportEnvironments(t.Context(), envs, outDir, opts))
+	checkFiles(t, outDir, []string{
+		filepath.Join(outDir, "inline-namespace1", "my-configmap.yaml"),
+		filepath.Join(outDir, "inline-namespace1", "my-deployment.yaml"),
+		filepath.Join(outDir, "inline-namespace1", "my-service.yaml"),
+		filepath.Join(outDir, "inline-namespace2", "my-deployment.yaml"),
+		filepath.Join(outDir, "inline-namespace2", "my-service.yaml"),
+		filepath.Join(outDir, "static", "initial-deployment.yaml"),
+		filepath.Join(outDir, "static", "initial-service.yaml"),
+		filepath.Join(outDir, "manifest.json"),
+	})
+}
+
 func TestExportEnvironmentsBroken(t *testing.T) {
 	tempDir := t.TempDir()
 	require.NoError(t, os.Chdir("testdata"))

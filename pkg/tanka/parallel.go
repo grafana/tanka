@@ -63,9 +63,12 @@ func parallelLoadEnvironments(ctx context.Context, envs []*v1alpha1.Environment,
 
 		o.Name = env.Metadata.Name
 		path := env.Metadata.Namespace
-		rootDir, err := jpath.FindRoot(path)
-		if err != nil {
-			return nil, errors.Wrap(err, "finding root")
+		rootDir := env.RootDir
+		if rootDir == "" {
+			var err error
+			if rootDir, err = jpath.FindRoot(path); err != nil {
+				return nil, errors.Wrap(err, "finding root")
+			}
 		}
 		jobsCh <- parallelJob{
 			path: filepath.Join(rootDir, path),
