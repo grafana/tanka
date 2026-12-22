@@ -3,7 +3,6 @@
   extends: [
     'github>grafana/grafana-renovate-config//presets/base',
     'github>grafana/grafana-renovate-config//presets/github-actions',
-    'customManagers:dockerfileVersions',
   ],
   customDatasources: {
     kubectl: {
