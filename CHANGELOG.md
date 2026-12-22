@@ -2,6 +2,41 @@
 
 For releases from v0.24.0 to v0.28.3, you can find the changelog in the GitHub releases: https://github.com/grafana/tanka/releases
 
+## [0.41.0](https://github.com/grafana/tanka/compare/v0.40.2...v0.41.0) (2026-12-22)
+
+
+### 🎉 Features
+
+* add --inject-label flag to apply, diff, show and export ([#2095](https://github.com/grafana/tanka/issues/2095)) ([8594055](https://github.com/grafana/tanka/commit/859405559b788aa9b1ff1dacc790a104e31674a1))
+* **helm:** support Helm v4 ([#2376](https://github.com/grafana/tanka/issues/2376)) ([225bb96](https://github.com/grafana/tanka/commit/225bb966720b3e3931b9ac6b3350dd339cc9508e))
+* **prune:** warn that pruning is not limited to the environment's namespace ([#2369](https://github.com/grafana/tanka/issues/2369)) ([473490e](https://github.com/grafana/tanka/commit/473490e996a5d23d8e17ca915f2acda6e707f0d7)), closes [#1129](https://github.com/grafana/tanka/issues/1129)
+* set ext vars and top level arguments from environment variables ([#2370](https://github.com/grafana/tanka/issues/2370)) ([a6b0188](https://github.com/grafana/tanka/commit/a6b0188a0e47fbe54c1b2186660b172b488fea9a)), closes [#1851](https://github.com/grafana/tanka/issues/1851)
+
+
+### 🐛 Bug Fixes
+
+* **deps:** update docs ([#2353](https://github.com/grafana/tanka/issues/2353)) ([c607e80](https://github.com/grafana/tanka/commit/c607e8070cd91946cacae8ce33eaff3ac3d58749))
+* **deps:** update OpenTelemetry and Helm to fix CVEs ([#2388](https://github.com/grafana/tanka/issues/2388)) ([8357c3d](https://github.com/grafana/tanka/commit/8357c3d45c870a700bd3237f89e14e3769511c5f))
+* **diff:** honor targets in prune previews ([#2385](https://github.com/grafana/tanka/issues/2385)) ([dbc8521](https://github.com/grafana/tanka/commit/dbc852124a2e76d40205a9382d9b6fc62f86feb8))
+* **security/unknown/acceptance-tests:** update go toolchain directive to v1.27.5 [security] ([#2378](https://github.com/grafana/tanka/issues/2378)) ([b7d5ad7](https://github.com/grafana/tanka/commit/b7d5ad705e7c4655f5b165066c8238020416ee81))
+* **security/unknown/acceptance-tests:** update module golang.org/x/net to v0.64.0 [security] ([#2380](https://github.com/grafana/tanka/issues/2380)) ([5e9fd8c](https://github.com/grafana/tanka/commit/5e9fd8c6f8c3e9534bfdaffa8572c32da729cd3a))
+* **security/unknown/:** update module golang.org/x/net to v0.64.0 [security] ([#2379](https://github.com/grafana/tanka/issues/2379)) ([95eb9db](https://github.com/grafana/tanka/commit/95eb9dbac1b3d831326081098a2c52c5b99ad359))
+* **tool:** don't match importers across directories that share a name prefix ([#2366](https://github.com/grafana/tanka/issues/2366)) ([b519a4e](https://github.com/grafana/tanka/commit/b519a4ee636a48a0f50060feab24241f3891865b)), closes [#2350](https://github.com/grafana/tanka/issues/2350)
+
+
+### 📝 Documentation
+
+* **export:** say that -l selects environments, not resources ([#2367](https://github.com/grafana/tanka/issues/2367)) ([b99f033](https://github.com/grafana/tanka/commit/b99f0337ae06fce1f66da2e90dd226a2f816789a)), closes [#1336](https://github.com/grafana/tanka/issues/1336)
+
+
+### 🔧 Miscellaneous Chores
+
+* **deps:** update actions/setup-go action to v7.1.0 ([#2374](https://github.com/grafana/tanka/issues/2374)) ([ff09a27](https://github.com/grafana/tanka/commit/ff09a27ba376d521c7ad6f3eeba93695b2183292))
+* **deps:** update actions/setup-node action to v7.1.0 ([#2357](https://github.com/grafana/tanka/issues/2357)) ([d7b4f0e](https://github.com/grafana/tanka/commit/d7b4f0e9ae53bb27a2e5e29c1f521a944b5fea41))
+* **deps:** update ca trust base images [security] (patch) ([#2371](https://github.com/grafana/tanka/issues/2371)) ([aef295d](https://github.com/grafana/tanka/commit/aef295d27c5bca349a605514ecaeaa541d947f52))
+* **deps:** update dependency kubectl to v1.35.12 ([#2352](https://github.com/grafana/tanka/issues/2352)) ([3533688](https://github.com/grafana/tanka/commit/35336882084a963a827667a36f028e74f92f365f))
+* **deps:** update golang docker tag to v1.27.5 [security] ([#2382](https://github.com/grafana/tanka/issues/2382)) ([ac2d200](https://github.com/grafana/tanka/commit/ac2d20073f92d9ba2d14aff2f475a7b23ec4c451))
+
 ## [0.40.2](https://github.com/grafana/tanka/compare/v0.40.1...v0.40.2) (2026-11-11)
 
 
