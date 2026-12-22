@@ -170,6 +170,9 @@ func (k *Kubernetes) matchingEnv(opts OrphanedOpts) (manifest.List, error) {
 		kinds += "," + r.FQN()
 	}
 	kinds = strings.TrimPrefix(kinds, ",")
+	if kinds == "" && hasKindHints {
+		return nil, nil
+	}
 
 	nameLabel, err := k.Env.NameLabel()
 	if err != nil {
@@ -217,6 +220,9 @@ func (k *Kubernetes) isDirectlyCreated(manifest manifest.Manifest) bool {
 
 func (k *Kubernetes) uids(state manifest.List) (map[string]bool, error) {
 	uids := make(map[string]bool)
+	if len(state) == 0 {
+		return uids, nil
+	}
 
 	live, err := k.ctl.GetByState(state, client.GetByStateOpts{
 		IgnoreNotFound: true,
