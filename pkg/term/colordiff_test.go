@@ -1,6 +1,7 @@
 package term
 
 import (
+	"fmt"
 	"io"
 	"strings"
 	"testing"
@@ -15,7 +16,8 @@ var (
 	grn = color.New(color.FgGreen).SprintFunc()
 	mgB = color.New(color.FgMagenta, color.Bold).SprintFunc()
 	blB = color.New(color.FgBlue, color.Bold).SprintFunc()
-	non = color.New().SprintFunc()
+	// Colordiff leaves context lines untouched
+	non = fmt.Sprint
 )
 
 func TestColordiff(t *testing.T) {

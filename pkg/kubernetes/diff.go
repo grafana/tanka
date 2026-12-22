@@ -72,7 +72,7 @@ Please upgrade kubectl to at least version 1.18.1`)
 	orphaned := manifest.List{}
 	if opts.WithPrune {
 		// find orphaned resources
-		orphaned, err = k.Orphaned(state, OrphanedOpts{})
+		orphaned, err = k.Orphaned(state, OrphanedOpts{Filters: opts.Filters})
 		if err != nil {
 			return nil, err
 		}
@@ -240,6 +240,9 @@ type multiDiff []struct {
 func (m multiDiff) diff() (*string, error) {
 	diff := ""
 	for _, d := range m {
+		if len(d.state) == 0 {
+			continue
+		}
 		s, err := d.differ(d.state)
 		if err != nil {
 			return nil, err
