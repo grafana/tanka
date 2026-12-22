@@ -7,3 +7,8 @@ use (
 	./acceptance-tests
 	./dagger
 )
+
+// dagger/go.mod replaces otel/log with v0.16.0, and that would otherwise apply to
+// the whole workspace and break the build of tk. Keep this in step with the otel
+// version in go.mod.
+replace go.opentelemetry.io/otel/log => go.opentelemetry.io/otel/log v1.47.0
