@@ -41,6 +41,21 @@ jobs:
         run: go install github.com/google/go-jsonnet/cmd/jsonnet@v0.20.0
       - run: make test
 
+  # Separate job instead of a matrix, as `test` is a required status check
+  test-helm-v4:
+    runs-on: ${{ github.repository_owner == 'grafana' && 'ubuntu-x64' || 'ubuntu-24.04' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-goversion
+      - uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5.0.1
+        with:
+          version: "4.3.2"
+      - name: Install jsonnet
+        run: go install github.com/google/go-jsonnet/cmd/jsonnet@v0.20.0
+      - run: make test
+
   build:
     runs-on: ubuntu-24.04
     steps:

@@ -203,6 +203,7 @@ func Diff(ctx context.Context, baseDir string, opts DiffOpts) (*string, error) {
 		Summarize: opts.Summarize,
 		Strategy:  opts.Strategy,
 		WithPrune: opts.WithPrune,
+		Filters:   opts.Filters,
 	})
 }
 
