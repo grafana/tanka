@@ -1,5 +1,5 @@
 # download kubectl
-FROM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS kubectl
+FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS kubectl
 ARG KUBECTL_VERSION=1.35.12
 RUN apk add --no-cache 'ca-certificates>=20261020-r0' curl && \
     update-ca-certificates
@@ -9,7 +9,7 @@ RUN export OS=$(go env GOOS) && \
     chmod +x /usr/local/bin/kubectl
 
 # build jsonnet-bundler
-FROM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS jb
+FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS jb
 WORKDIR /tmp
 RUN apk add --no-cache 'ca-certificates>=20261020-r0' git make bash &&\
     update-ca-certificates &&\
@@ -19,7 +19,7 @@ RUN apk add --no-cache 'ca-certificates>=20261020-r0' git make bash &&\
     make static &&\
     mv _output/jb /usr/local/bin/jb
 
-FROM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS helm
+FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS helm
 WORKDIR /tmp/helm
 ARG HELM_VERSION=3.22.2
 RUN apk add --no-cache 'ca-certificates>=20261020-r0' jq curl && \
@@ -29,7 +29,7 @@ RUN export OS=$(go env GOOS) && \
     curl -SL "https://get.helm.sh/helm-v${HELM_VERSION}-${OS}-${ARCH}.tar.gz" > helm.tgz && \
     tar -xvf helm.tgz --strip-components=1
 
-FROM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS kustomize
+FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS kustomize
 WORKDIR /tmp/kustomize
 ARG KUSTOMIZE_VERSION=5.8.3
 RUN apk add --no-cache 'ca-certificates>=20261020-r0' jq curl && \
