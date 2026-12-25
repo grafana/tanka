@@ -9,6 +9,7 @@ import (
 
 	"github.com/grafana/tanka/pkg/jsonnet"
 	"github.com/grafana/tanka/pkg/kubernetes/manifest"
+	"github.com/grafana/tanka/pkg/spec/v1alpha1"
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -180,6 +181,59 @@ func TestExportEnvironmentsFromOutsideTheProject(t *testing.T) {
 		filepath.Join(outDir, "static", "initial-service.yaml"),
 		filepath.Join(outDir, "manifest.json"),
 	})
+}
+
+// Without --recursive the environment comes from Peek. When the working directory
+// is another project that has an environment at the same relative path, the
+// environment that was asked for must be exported, not the one next to it.
+func TestExportSingleEnvironmentFromAnotherProject(t *testing.T) {
+	const specJSON = `{
+  "apiVersion": "tanka.dev/v1alpha1",
+  "kind": "Environment",
+  "spec": {"apiServer": "https://localhost", "namespace": "default"}
+}`
+	configMap := func(name string) string {
+		return fmt.Sprintf(`{ apiVersion: 'v1', kind: 'ConfigMap', metadata: { name: '%s' } }`, name)
+	}
+	inlineEnv := func(name string) string {
+		return fmt.Sprintf(`{
+  apiVersion: 'tanka.dev/v1alpha1',
+  kind: 'Environment',
+  metadata: { name: 'inline' },
+  spec: { apiServer: 'https://localhost', namespace: 'default' },
+  data: %s,
+}`, configMap(name))
+	}
+
+	dir := t.TempDir()
+	for _, project := range []string{"wanted", "other"} {
+		for file, content := range map[string]string{
+			"jsonnetfile.json":                 "{}",
+			"environments/static/main.jsonnet": configMap(project),
+			"environments/static/spec.json":    specJSON,
+			"environments/inline/main.jsonnet": inlineEnv(project),
+		} {
+			path := filepath.Join(dir, project, filepath.FromSlash(file))
+			require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+			require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
+		}
+	}
+	t.Chdir(filepath.Join(dir, "other"))
+
+	for _, kind := range []string{"static", "inline"} {
+		t.Run(kind, func(t *testing.T) {
+			env, err := Peek(t.Context(), filepath.Join("..", "wanted", "environments", kind), Opts{})
+			require.NoError(t, err)
+
+			outDir := t.TempDir()
+			opts := &ExportEnvOpts{Format: "{{.metadata.name}}", Extension: "yaml"}
+			require.NoError(t, ExportEnvironments(t.Context(), []*v1alpha1.Environment{env}, outDir, opts))
+			checkFiles(t, outDir, []string{
+				filepath.Join(outDir, "wanted.yaml"),
+				filepath.Join(outDir, "manifest.json"),
+			})
+		})
+	}
 }
 
 func TestExportEnvironmentsBroken(t *testing.T) {
