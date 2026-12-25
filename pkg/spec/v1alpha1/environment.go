@@ -31,6 +31,10 @@ type Environment struct {
 	Metadata   Metadata `json:"metadata"`
 	Spec       Spec     `json:"spec"`
 	Data       any      `json:"data,omitempty"`
+
+	// RootDir is the absolute project root the environment was found under, which
+	// Metadata.Namespace is relative to. It is not part of the spec.
+	RootDir string `json:"-"`
 }
 
 func (e Environment) NameLabel() (string, error) {
