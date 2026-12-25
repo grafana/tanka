@@ -3,6 +3,7 @@ package kubernetes
 import (
 	"context"
 	"fmt"
+	"maps"
 
 	"github.com/Masterminds/semver"
 	"github.com/pkg/errors"
@@ -204,18 +205,19 @@ func StaticDiffer(create bool) Differ {
 	}
 }
 
+// redactedValue replaces secret values in static diffs, the same mask kubectl diff uses
+const redactedValue = "***"
+
 // redactSecretValues returns a copy of a Secret with every value under data and
-// stringData replaced by "***", the same mask kubectl diff uses. Static diffs are
-// rendered locally, so without this `tk delete` printed secret values in plain text.
-// Other manifests are returned unchanged.
+// stringData replaced by redactedValue. Static diffs are rendered locally, so without
+// this `tk delete` printed secret values in plain text. kubectl stores the applied
+// values a second time in the last-applied-configuration annotation, so that is masked
+// as a whole. Other manifests are returned unchanged.
 func redactSecretValues(m manifest.Manifest) manifest.Manifest {
 	if m.Kind() != "Secret" {
 		return m
 	}
-	redacted := make(manifest.Manifest, len(m))
-	for k, v := range m {
-		redacted[k] = v
-	}
+	redacted := maps.Clone(m)
 	for _, field := range []string{"data", "stringData"} {
 		values, ok := m[field].(map[string]interface{})
 		if !ok {
@@ -223,9 +225,19 @@ func redactSecretValues(m manifest.Manifest) manifest.Manifest {
 		}
 		masked := make(map[string]interface{}, len(values))
 		for key := range values {
-			masked[key] = "***"
+			masked[key] = redactedValue
 		}
 		redacted[field] = masked
+	}
+
+	metadata, _ := m["metadata"].(map[string]interface{})
+	annotations, _ := metadata["annotations"].(map[string]interface{})
+	if _, ok := annotations[AnnotationLastApplied]; ok {
+		annotations = maps.Clone(annotations)
+		annotations[AnnotationLastApplied] = redactedValue
+		metadata = maps.Clone(metadata)
+		metadata["annotations"] = annotations
+		redacted["metadata"] = metadata
 	}
 	return redacted
 }
