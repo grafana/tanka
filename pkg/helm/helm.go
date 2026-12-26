@@ -3,6 +3,7 @@ package helm
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -130,15 +131,37 @@ func (e ExecHelm) Pull(chart, version string, opts PullOpts) error {
 	}
 
 	if opts.ExtractDirectory == "" {
-		opts.ExtractDirectory = chartName
+		opts.ExtractDirectory = parseReqDir(chart)
+	}
+
+	extracted, err := findExtractedChart(tempDir)
+	if err != nil {
+		return fmt.Errorf("pulling chart %s: %w", chart, err)
 	}
 
 	// It is not possible to tell `helm pull` to extract to a specific directory
 	// so we extract to a temp dir and then move the files to the destination
-	return os.Rename(
-		filepath.Join(tempDir, chartName),
-		filepath.Join(opts.Destination, opts.ExtractDirectory),
-	)
+	return os.Rename(extracted, filepath.Join(opts.Destination, opts.ExtractDirectory))
+}
+
+// findExtractedChart returns the directory `helm pull --untar` extracted the
+// chart to. Helm names it after the name in Chart.yaml. If the chart reference
+// ends differently, e.g. because it has a tag or a digest, Helm also creates an
+// empty directory named after the reference, so the name can't be relied upon.
+func findExtractedChart(dir string) (string, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return "", err
+	}
+	for _, e := range entries {
+		path := filepath.Join(dir, e.Name())
+		if _, err := os.Stat(filepath.Join(path, "Chart.yaml")); err == nil {
+			return path, nil
+		} else if e.IsDir() && !os.IsNotExist(err) {
+			return "", err
+		}
+	}
+	return "", errors.New("helm did not extract a directory with a Chart.yaml")
 }
 
 // RepoUpdate implements Helm.RepoUpdate
