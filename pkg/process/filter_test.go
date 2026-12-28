@@ -64,6 +64,12 @@ func TestKindsFor(t *testing.T) {
 			wantOK:    true,
 		},
 		{
+			name:      "alternation over two kinds falls back to all",
+			exprs:     []string{"statefulset/.*|deployment/.*"},
+			wantKinds: nil,
+			wantOK:    false,
+		},
+		{
 			name:      "kind with regex metachar — falls back to all",
 			exprs:     []string{"(statefulset|deployment)/.*"},
 			wantKinds: nil,
@@ -129,37 +135,37 @@ func TestKindFromFilterPattern(t *testing.T) {
 	}{
 		{
 			name:     "statefulset with wildcard",
-			pattern:  `(?i)^statefulset/.*$`,
+			pattern:  `(?i)^(?:statefulset/.*)$`,
 			wantKind: "statefulset",
 			wantOK:   true,
 		},
 		{
 			name:     "statefulset with name regex",
-			pattern:  `(?i)^statefulset/live-store.*$`,
+			pattern:  `(?i)^(?:statefulset/live-store.*)$`,
 			wantKind: "statefulset",
 			wantOK:   true,
 		},
 		{
 			name:     "kind with no slash",
-			pattern:  `(?i)^statefulset$`,
+			pattern:  `(?i)^(?:statefulset)$`,
 			wantKind: "statefulset",
 			wantOK:   true,
 		},
 		{
 			name:     "kind alternation falls back",
-			pattern:  `(?i)^(statefulset|deployment)/.*$`,
+			pattern:  `(?i)^(?:(statefulset|deployment)/.*)$`,
 			wantKind: "",
 			wantOK:   false,
 		},
 		{
 			name:     "wildcard kind falls back",
-			pattern:  `(?i)^.*/.*$`,
+			pattern:  `(?i)^(?:.*/.*)$`,
 			wantKind: "",
 			wantOK:   false,
 		},
 		{
 			name:     "mixed case kind",
-			pattern:  `(?i)^StatefulSet/.*$`,
+			pattern:  `(?i)^(?:StatefulSet/.*)$`,
 			wantKind: "StatefulSet",
 			wantOK:   true,
 		},
@@ -172,4 +178,30 @@ func TestKindFromFilterPattern(t *testing.T) {
 			assert.Equal(t, c.wantKind, kind)
 		})
 	}
+}
+
+// TestFilterAlternation makes sure the line anchors apply to every alternative
+// of an expression, and not only to the first and the last one.
+func TestFilterAlternation(t *testing.T) {
+	list := manifest.List{
+		mkobj("Deployment", "a", "default"),
+		mkobj("Deployment", "a-canary", "default"),
+		mkobj("Service", "b", "default"),
+		mkobj("Service", "b-headless", "default"),
+		mkobj("CustomService", "b", "default"),
+	}
+	names := func(l manifest.List) []string {
+		out := []string{}
+		for _, m := range l {
+			out = append(out, m.KindName())
+		}
+		return out
+	}
+
+	assert.Equal(t,
+		[]string{"Deployment/a", "Service/b"},
+		names(Filter(list, MustStrExps("deployment/a|service/b"))))
+	assert.Equal(t,
+		[]string{"Deployment/a-canary", "Service/b-headless", "CustomService/b"},
+		names(Filter(list, MustStrExps("!deployment/a|service/b"))))
 }
