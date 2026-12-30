@@ -12,16 +12,16 @@
     "@astrojs/check": "^0.9.4",
     "@astrojs/starlight": "^0.43.0",
     "@astrojs/starlight-tailwind": "^5.0.0",
-    "@fontsource-variable/inter": "^5.2.6",
+    "@fontsource-variable/inter": "^6.0.0",
     "@tailwindcss/vite": "^4.1.13",
     "astro": "^7.2.10",
     "sharp": "^0.35.0",
     "tailwindcss": "^4.1.13",
-    "typescript": "^6.0.0"
+    "typescript": "^7.0.0"
   },
   "devDependencies": {
-    "@types/node": "24.19.5",
+    "@types/node": "26.6.12",
     "prettier": "3.10.3"
   },
-  "packageManager": "pnpm@11.29.1+sha512.c13adfdbf6ba9addb9714ca4dc9538819d49c16ed3f142ff1d509c259df825378f6884aa6c673b0c67ded5d08e7ca5e052393a4d638f72ef3981472989836c73"
+  "packageManager": "pnpm@12.31.0+sha512.90cdfee8c65ef9820815252693b0ca14d16bb15283fb5729d82b37dc33c46f69a0dc2539c0cca8a7f737a5a1e20a351d630611ce0809504f824daa7e36f4b9d0"
 }
