@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/Masterminds/semver"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -169,6 +171,95 @@ func TestAddOCI(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, listResult, 1)
 	assert.Equal(t, "karpenter", listResult[0].Name())
+}
+
+// https://github.com/grafana/tanka/issues/2286
+func TestVendorOCIWithTagAndDigest(t *testing.T) {
+	out, err := helmCmd("version", "--template", "{{.Version}}").Output()
+	require.NoError(t, err)
+	version, err := semver.NewVersion(strings.TrimSpace(string(out)))
+	require.NoError(t, err)
+	if version.LessThan(semver.MustParse("3.17.0")) {
+		t.Skipf("Helm %s does not support tags and digests in chart references", version)
+	}
+
+	const (
+		tagged = "karpenter/karpenter:v0.27.1"
+		digest = "sha256:3423c1f0636177cf3894d986759831a952307092528e761c4942660a5f39417e"
+	)
+
+	vendor := func(t *testing.T, req Requirement) (string, error) {
+		dir := t.TempDir()
+		c, err := InitChartfile(filepath.Join(dir, Filename))
+		require.NoError(t, err)
+		require.NoError(t, c.AddRepos(Repo{Name: "karpenter", URL: "oci://public.ecr.aws/karpenter"}))
+		c.Manifest.Requires = Requirements{req}
+		return filepath.Join(dir, "charts"), c.Vendor(true, "")
+	}
+
+	pinned := tagged + "@" + digest
+	for _, c := range []struct {
+		name string
+		req  Requirement
+		dir  string
+	}{
+		{name: "tag", req: Requirement{Chart: tagged}, dir: "karpenter"},
+		{name: "tag-directory", req: Requirement{Chart: tagged, Directory: "custom"}, dir: "custom"},
+		{name: "digest", req: Requirement{Chart: pinned}, dir: "karpenter"},
+		{name: "digest-directory", req: Requirement{Chart: pinned, Directory: "custom"}, dir: "custom"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			c.req.Version = "v0.27.1"
+			charts, err := vendor(t, c.req)
+			require.NoError(t, err)
+
+			listResult, err := os.ReadDir(charts)
+			require.NoError(t, err)
+			require.Len(t, listResult, 1)
+			assert.Equal(t, c.dir, listResult[0].Name())
+
+			content, err := os.ReadFile(filepath.Join(charts, c.dir, "Chart.yaml"))
+			require.NoError(t, err)
+			assert.Contains(t, string(content), "version: v0.27.1")
+		})
+	}
+
+	t.Run("digest-mismatch", func(t *testing.T) {
+		charts, err := vendor(t, Requirement{Chart: tagged + "@sha256:" + strings.Repeat("0", 64), Version: "v0.27.1"})
+		require.Error(t, err)
+		assert.NoDirExists(t, filepath.Join(charts, "karpenter"))
+	})
+}
+
+func TestParseReqDir(t *testing.T) {
+	for chart, dir := range map[string]string{
+		"stable/package":                     "package",
+		"stable/package:1.0.0":               "package",
+		"stable/package@sha256:abc":          "package",
+		"stable/package:1.0.0@sha256:abc":    "package",
+		"stable/nested/package:1.0.0@sha256": "nested/package",
+		"package":                            "",
+	} {
+		assert.Equal(t, dir, parseReqDir(chart), chart)
+	}
+}
+
+func TestFindExtractedChart(t *testing.T) {
+	dir := t.TempDir()
+	// Helm creates this one if the reference doesn't end with the chart's name
+	require.NoError(t, os.Mkdir(filepath.Join(dir, "a:1.0.0@sha256:abc"), 0755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "a-1.0.0.tgz"), nil, 0644))
+
+	_, err := findExtractedChart(dir)
+	require.ErrorContains(t, err, "did not extract")
+
+	chart := filepath.Join(dir, "chart")
+	require.NoError(t, os.Mkdir(chart, 0755))
+	require.NoError(t, os.WriteFile(filepath.Join(chart, "Chart.yaml"), nil, 0644))
+
+	found, err := findExtractedChart(dir)
+	require.NoError(t, err)
+	assert.Equal(t, chart, found)
 }
 
 func TestRevendorDeletedFiles(t *testing.T) {

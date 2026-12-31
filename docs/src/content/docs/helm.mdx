@@ -250,6 +250,16 @@ requires:
     version: v0.27.3
 ```
 
+A tag can be overwritten in the registry. To make sure you get the content you expect, add the tag and the digest that `helm pull` prints to the chart name. This needs Helm 3.17 or newer:
+
+```yaml
+requires:
+  - chart: karpenter/karpenter:v0.27.1@sha256:3423c1f0636177cf3894d986759831a952307092528e761c4942660a5f39417e
+    version: v0.27.1
+```
+
+Vendoring fails if the digest doesn't match. The digest is only checked when the chart is pulled. If you change the digest but not the version, delete the vendored chart so that it is pulled again.
+
 :::note
 If your registry requires login, you must run the appropriate login command before running `tk tool charts vendor`. For example, for public ECR registries:
 

@@ -92,7 +92,7 @@ type Requirement struct {
 func (r Requirement) String() string {
 	dir := r.Directory
 	if dir == "" {
-		dir = parseReqName(r.Chart)
+		dir = parseReqDir(r.Chart)
 	}
 	return fmt.Sprintf("%s@%s (dir: %s)", r.Chart, r.Version, dir)
 }
@@ -123,7 +123,7 @@ func (r Requirements) Validate() error {
 
 		dir := req.Directory
 		if dir == "" {
-			dir = parseReqName(req.Chart)
+			dir = parseReqDir(req.Chart)
 		}
 		if previous, ok := outputDirs[dir]; ok {
 			errs = append(errs, fmt.Sprintf(`output directory %q is used twice, by charts "%s@%s" and "%s@%s"`, dir, previous.Chart, previous.Version, req.Chart, req.Version))

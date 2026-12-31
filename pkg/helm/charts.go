@@ -137,7 +137,7 @@ func (c Charts) Vendor(prune bool, repoConfigPath string) error {
 	syncedRepos := make(map[string]bool)
 	log.Info().Msg("Vendoring...")
 	for _, r := range c.Manifest.Requires {
-		chartSubDir := parseReqName(r.Chart)
+		chartSubDir := parseReqDir(r.Chart)
 		if r.Directory != "" {
 			chartSubDir = r.Directory
 		}
@@ -416,6 +416,15 @@ func parseReqName(s string) string {
 		return ""
 	}
 	name := elems[1]
+	return name
+}
+
+// parseReqDir returns the directory a chart of the format `repo/name` is
+// vendored to by default. This is its name, without the tag and digest that
+// charts of OCI repositories may have: `repo/name:tag@sha256:...`
+func parseReqDir(s string) string {
+	name, _, _ := strings.Cut(parseReqName(s), "@")
+	name, _, _ = strings.Cut(name, ":")
 	return name
 }
 
