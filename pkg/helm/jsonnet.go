@@ -80,7 +80,7 @@ func NativeFunc(h Helm) *jsonnet.NativeFunction {
 			}
 
 			// check if resources exist in cache
-			helmKey, err := templateKey(name, chartpath, opts.TemplateOpts)
+			helmKey, err := templateKey(name, chart, opts.NameFormat, opts.TemplateOpts)
 			if err != nil {
 				return nil, err
 			}
@@ -108,10 +108,15 @@ func NativeFunc(h Helm) *jsonnet.NativeFunction {
 }
 
 // templateKey returns the key identifier used in the template cache for the given helm chart.
-func templateKey(chartName string, chartPath string, opts TemplateOpts) (string, error) {
+// chartPath must be the resolved path, as the same relative path can point to different charts
+// depending on the calling file.
+func templateKey(chartName string, chartPath string, nameFormat string, opts TemplateOpts) (string, error) {
 	hasher := sha256.New()
-	hasher.Write([]byte(chartName))
-	hasher.Write([]byte(chartPath))
+	for _, part := range []string{chartName, chartPath, nameFormat} {
+		hasher.Write([]byte(part))
+		// separate the parts, so that moving characters between them changes the key
+		hasher.Write([]byte{0})
+	}
 	valuesBytes, err := json.Marshal(opts)
 	if err != nil {
 		return "", err

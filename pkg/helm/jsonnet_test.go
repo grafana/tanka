@@ -200,10 +200,100 @@ func TestTemplateCachingWorks(t *testing.T) {
 	require.Equal(t, firstCommandArgs, secondCommandArgs)
 }
 
+// TestTemplateCacheResolvesCalledFrom tests that two charts at the same path
+// relative to their callers don't share a cache entry.
+func TestTemplateCacheResolvesCalledFrom(t *testing.T) {
+	configMap := func(name string) manifest.Manifest {
+		return manifest.Manifest{
+			"apiVersion": "v1",
+			"kind":       "ConfigMap",
+			"metadata":   map[string]interface{}{"name": name},
+		}
+	}
+
+	helmMock := &MockHelm{}
+	for _, lib := range []string{"liba", "libb"} {
+		helmMock.On(
+			"ChartExists",
+			"./charts/web",
+			mock.MatchedBy(func(opts *JsonnetOpts) bool { return opts.CalledFrom == "/"+lib+"/main.libsonnet" })).
+			Return("/"+lib+"/charts/web", nil).
+			Once()
+		helmMock.On("Template", "called-from-chart", "/"+lib+"/charts/web", TemplateOpts{IncludeCRDs: true}).
+			Return(manifest.List{configMap(lib)}, nil).
+			Once()
+	}
+
+	nf := NativeFunc(helmMock)
+	call := func(calledFrom string) interface{} {
+		out, err := nf.Func([]interface{}{
+			"called-from-chart",
+			"./charts/web",
+			map[string]interface{}{"calledFrom": calledFrom},
+		})
+		require.NoError(t, err)
+		return out
+	}
+
+	outA := call("/liba/main.libsonnet")
+	outB := call("/libb/main.libsonnet")
+
+	helmMock.AssertExpectations(t)
+	require.Contains(t, outA, "config_map_liba")
+	require.Contains(t, outB, "config_map_libb")
+}
+
+// TestTemplateCacheNameFormat tests that the same chart rendered with another
+// nameFormat isn't served from the cache, as the keys of the output differ.
+func TestTemplateCacheNameFormat(t *testing.T) {
+	helmMock := &MockHelm{}
+	helmMock.On("ChartExists", "./charts/web", mock.AnythingOfType("*helm.JsonnetOpts")).
+		Return("/lib/charts/web", nil)
+	helmMock.On("Template", "name-format-chart", "/lib/charts/web", TemplateOpts{IncludeCRDs: true}).
+		Return(manifest.List{{
+			"apiVersion": "v1",
+			"kind":       "ConfigMap",
+			"metadata":   map[string]interface{}{"name": "web"},
+		}}, nil)
+
+	nf := NativeFunc(helmMock)
+	call := func(nameFormat string) interface{} {
+		out, err := nf.Func([]interface{}{
+			"name-format-chart",
+			"./charts/web",
+			map[string]interface{}{"calledFrom": calledFrom, "nameFormat": nameFormat},
+		})
+		require.NoError(t, err)
+		return out
+	}
+
+	require.Contains(t, call("first_{{ .metadata.name }}"), "first_web")
+	require.Contains(t, call("second_{{ .metadata.name }}"), "second_web")
+}
+
+// TestTemplateKey tests that every input is part of the key, and that the
+// boundaries between them matter.
+func TestTemplateKey(t *testing.T) {
+	seen := map[string][]string{}
+	for _, in := range [][]string{
+		{"web", "/lib/charts/web", ""},
+		{"web", "/other/charts/web", ""},
+		{"web", "/lib/charts/web", "{{ .metadata.name }}"},
+		{"web/lib", "/charts/web", ""},
+		{"web", "/lib/charts", "/web"},
+	} {
+		key, err := templateKey(in[0], in[1], in[2], TemplateOpts{})
+		require.NoError(t, err)
+		require.NotContains(t, seen, key, "%q has the same key as %q", in, seen[key])
+		seen[key] = in
+	}
+}
+
 type templateData struct {
-	chartName string
-	chartPath string
-	opts      TemplateOpts
+	chartName  string
+	chartPath  string
+	nameFormat string
+	opts       TemplateOpts
 }
 
 var templateTestCases = []struct {
@@ -222,8 +312,9 @@ var templateTestCases = []struct {
 	{
 		name: "fullData",
 		data: templateData{
-			chartName: "bigChart",
-			chartPath: "./chart/bigPath",
+			chartName:  "bigChart",
+			chartPath:  "./chart/bigPath",
+			nameFormat: DefaultNameFormat,
 			opts: TemplateOpts{
 				map[string]interface{}{
 					"installCRDs": true,
@@ -256,7 +347,7 @@ func BenchmarkTemplateKey(b *testing.B) {
 		b.Run(c.name, func(b *testing.B) {
 			for i := 0; i < b.N; i++ {
 				// nolint:errcheck
-				templateKey(c.data.chartName, c.data.chartPath, c.data.opts)
+				templateKey(c.data.chartName, c.data.chartPath, c.data.nameFormat, c.data.opts)
 			}
 		})
 	}
