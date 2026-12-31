@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"k8s.io/apimachinery/pkg/labels"
 )
 
 func BenchmarkFindEnvsFromSinglePath(b *testing.B) {
@@ -95,4 +96,42 @@ func buildLargeEnvironmentDirForFindTest(t testing.TB) (string, []string) {
 	}
 
 	return tempDir, envPaths
+}
+
+// A main.jsonnet in a subdirectory of a valid environment is not an
+// environment itself (e.g. it is imported by the parent). If it fails to
+// evaluate on its own, FindEnvs should not fail. See #957
+func TestFindEnvsIgnoresErrorsInSubdirectoriesOfEnvironments(t *testing.T) {
+	tempDir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(tempDir, "jsonnetfile.json"), []byte(`{}`), 0644))
+
+	envDir := filepath.Join(tempDir, "environments", "a")
+	subDir := filepath.Join(envDir, "sub")
+	require.NoError(t, os.MkdirAll(subDir, 0755))
+	require.NoError(t, os.WriteFile(filepath.Join(envDir, "main.jsonnet"), []byte(`{
+	apiVersion: 'tanka.dev/v1alpha1',
+	kind: 'Environment',
+	metadata: { name: 'a' },
+	spec: { namespace: 'default' },
+	data: {},
+}`), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(subDir, "main.jsonnet"), []byte(`error 'boom'`), 0644))
+
+	envs, err := FindEnvs(t.Context(), filepath.Join(tempDir, "environments"), FindOpts{})
+	require.NoError(t, err)
+	require.Len(t, envs, 1)
+	require.Equal(t, "a", envs[0].Metadata.Name)
+
+	// also when the parent environment is filtered out by a selector
+	envs, err = FindEnvs(t.Context(), filepath.Join(tempDir, "environments"), FindOpts{Selector: labels.SelectorFromSet(labels.Set{"foo": "bar"})})
+	require.NoError(t, err)
+	require.Empty(t, envs)
+
+	// errors in environments that are not nested in another one are still reported
+	brokenDir := filepath.Join(tempDir, "environments", "b")
+	require.NoError(t, os.MkdirAll(brokenDir, 0755))
+	require.NoError(t, os.WriteFile(filepath.Join(brokenDir, "main.jsonnet"), []byte(`error 'boom'`), 0644))
+
+	_, err = FindEnvs(t.Context(), filepath.Join(tempDir, "environments"), FindOpts{})
+	require.ErrorContains(t, err, "boom")
 }

@@ -127,8 +127,10 @@ func findJsonnetFilesFromPaths(paths []string, opts FindOpts) ([]string, error) 
 // find all environments within jsonnet files
 func findEnvsFromJsonnetFiles(ctx context.Context, jsonnetFiles []string, opts FindOpts) ([]*v1alpha1.Environment, error) {
 	type findEnvsOut struct {
-		envs []*v1alpha1.Environment
-		err  error
+		jsonnetFile string
+		isEnv       bool
+		envs        []*v1alpha1.Environment
+		err         error
 	}
 
 	jsonnetFilesChan := make(chan string, len(jsonnetFiles))
@@ -147,7 +149,7 @@ func findEnvsFromJsonnetFiles(ctx context.Context, jsonnetFiles []string, opts F
 					// expected when looking for environments
 					!errors.As(err, &jpath.ErrorNoBase{}) &&
 					!errors.As(err, &jpath.ErrorFileNotFound{}) {
-					findEnvsChan <- findEnvsOut{err: fmt.Errorf("%s:\n %w", jsonnetFile, err)}
+					findEnvsChan <- findEnvsOut{jsonnetFile: jsonnetFile, err: fmt.Errorf("%s:\n %w", jsonnetFile, err)}
 					continue
 				}
 				filtered := []*v1alpha1.Environment{}
@@ -162,7 +164,7 @@ func findEnvsFromJsonnetFiles(ctx context.Context, jsonnetFiles []string, opts F
 				} else {
 					filtered = append(filtered, list...)
 				}
-				findEnvsChan <- findEnvsOut{envs: filtered, err: nil}
+				findEnvsChan <- findEnvsOut{jsonnetFile: jsonnetFile, isEnv: len(list) > 0, envs: filtered, err: nil}
 			}
 		}()
 	}
@@ -175,20 +177,43 @@ func findEnvsFromJsonnetFiles(ctx context.Context, jsonnetFiles []string, opts F
 
 	// collect environments
 	var envs []*v1alpha1.Environment
-	var errs []error
+	var failed []findEnvsOut
+	envDirs := make(map[string]bool)
 	for i := 0; i < len(jsonnetFiles); i++ {
 		res := <-findEnvsChan
 		if res.err != nil {
-			errs = append(errs, res.err)
+			failed = append(failed, res)
 			continue
+		}
+		if res.isEnv {
+			envDirs[filepath.Dir(res.jsonnetFile)] = true
 		}
 		envs = append(envs, res.envs...)
 	}
 	close(findEnvsChan)
+
+	// subdirectories of valid environments are not environments themselves,
+	// so errors evaluating them are ignored
+	var errs []error
+	for _, res := range failed {
+		if !hasEnvAncestor(filepath.Dir(res.jsonnetFile), envDirs) {
+			errs = append(errs, res.err)
+		}
+	}
 
 	if len(errs) != 0 {
 		return envs, ErrParallel{errors: errs}
 	}
 
 	return envs, nil
+}
+
+// hasEnvAncestor returns whether any parent directory of dir is in envDirs
+func hasEnvAncestor(dir string, envDirs map[string]bool) bool {
+	for parent := filepath.Dir(dir); parent != dir; dir, parent = parent, filepath.Dir(parent) {
+		if envDirs[parent] {
+			return true
+		}
+	}
+	return false
 }
