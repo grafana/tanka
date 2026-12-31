@@ -13,6 +13,7 @@ import (
 	"github.com/go-clix/cli"
 	"github.com/pkg/errors"
 	"github.com/posener/complete"
+	"github.com/spf13/pflag"
 
 	"github.com/grafana/tanka/internal/telemetry"
 	"github.com/grafana/tanka/pkg/jsonnet/jpath"
@@ -90,26 +91,7 @@ func envSetCmd(ctx context.Context) *cli.Command {
 			return err
 		}
 
-		if tmp.Spec.APIServer != "" && tmp.Spec.APIServer != cfg.Spec.APIServer {
-			fmt.Printf("updated spec.apiServer (`%s` -> `%s`)\n", cfg.Spec.APIServer, tmp.Spec.APIServer)
-			cfg.Spec.APIServer = tmp.Spec.APIServer
-		}
-		if tmp.Spec.ContextNames != nil && !slices.Equal(tmp.Spec.ContextNames, cfg.Spec.ContextNames) {
-			fmt.Printf("updated spec.contextNames (`%v` -> `%v`)\n", cfg.Spec.ContextNames, tmp.Spec.ContextNames)
-			cfg.Spec.ContextNames = tmp.Spec.ContextNames
-		}
-		if tmp.Spec.Namespace != "" && tmp.Spec.Namespace != cfg.Spec.Namespace {
-			fmt.Printf("updated spec.namespace (`%s` -> `%s`)\n", cfg.Spec.Namespace, tmp.Spec.Namespace)
-			cfg.Spec.Namespace = tmp.Spec.Namespace
-		}
-		if tmp.Spec.DiffStrategy != "" && tmp.Spec.DiffStrategy != cfg.Spec.DiffStrategy {
-			fmt.Printf("updated spec.diffStrategy (`%s` -> `%s`)\n", cfg.Spec.DiffStrategy, tmp.Spec.DiffStrategy)
-			cfg.Spec.DiffStrategy = tmp.Spec.DiffStrategy
-		}
-		if tmp.Spec.InjectLabels != cfg.Spec.InjectLabels {
-			fmt.Printf("updated spec.injectLabels (`%t` -> `%t`)\n", cfg.Spec.InjectLabels, tmp.Spec.InjectLabels)
-			cfg.Spec.InjectLabels = tmp.Spec.InjectLabels
-		}
+		updateEnvSpec(cmd.Flags(), &tmp, cfg)
 
 		// This ensures the environment is valid before setting it
 		l := tanka.LoadResult{Env: cfg}
@@ -120,6 +102,33 @@ func envSetCmd(ctx context.Context) *cli.Command {
 		return writeJSON(cfg, filepath.Join(path, "spec.json"))
 	}
 	return cmd
+}
+
+// updateEnvSpec copies the settings given on the command line (tmp) into the
+// existing environment (cfg), printing every change.
+func updateEnvSpec(fs *pflag.FlagSet, tmp, cfg *v1alpha1.Environment) {
+	if tmp.Spec.APIServer != "" && tmp.Spec.APIServer != cfg.Spec.APIServer {
+		fmt.Printf("updated spec.apiServer (`%s` -> `%s`)\n", cfg.Spec.APIServer, tmp.Spec.APIServer)
+		cfg.Spec.APIServer = tmp.Spec.APIServer
+	}
+	if tmp.Spec.ContextNames != nil && !slices.Equal(tmp.Spec.ContextNames, cfg.Spec.ContextNames) {
+		fmt.Printf("updated spec.contextNames (`%v` -> `%v`)\n", cfg.Spec.ContextNames, tmp.Spec.ContextNames)
+		cfg.Spec.ContextNames = tmp.Spec.ContextNames
+	}
+	if tmp.Spec.Namespace != "" && tmp.Spec.Namespace != cfg.Spec.Namespace {
+		fmt.Printf("updated spec.namespace (`%s` -> `%s`)\n", cfg.Spec.Namespace, tmp.Spec.Namespace)
+		cfg.Spec.Namespace = tmp.Spec.Namespace
+	}
+	if tmp.Spec.DiffStrategy != "" && tmp.Spec.DiffStrategy != cfg.Spec.DiffStrategy {
+		fmt.Printf("updated spec.diffStrategy (`%s` -> `%s`)\n", cfg.Spec.DiffStrategy, tmp.Spec.DiffStrategy)
+		cfg.Spec.DiffStrategy = tmp.Spec.DiffStrategy
+	}
+	// --inject-labels is a bool flag, so its zero value cannot be told apart from
+	// an explicit `--inject-labels=false`. Only apply it when it was given.
+	if fs.Changed("inject-labels") && tmp.Spec.InjectLabels != cfg.Spec.InjectLabels {
+		fmt.Printf("updated spec.injectLabels (`%t` -> `%t`)\n", cfg.Spec.InjectLabels, tmp.Spec.InjectLabels)
+		cfg.Spec.InjectLabels = tmp.Spec.InjectLabels
+	}
 }
 
 func envAddCmd(ctx context.Context) *cli.Command {
