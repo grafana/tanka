@@ -100,6 +100,28 @@ tk export exportDir environments/ -r -l team=infra
 
 The label selector (`-l`/`--selector`) picks **environments** by the labels in their `metadata.labels`. It does not filter the Kubernetes resources an environment generates. To export only some kinds of resources, use `--target`/`-t`; to filter on resource labels, filter the exported files afterwards.
 
+### Overriding the Jsonnet implementation per environment
+
+`tk export` accepts a `--jsonnet-implementation` flag that selects which Jsonnet implementation
+to use for the whole run: `go` (default, native go-jsonnet) or `binary:<path>` to delegate
+evaluation to an external binary with the same CLI as the official `jsonnet` binary.
+
+When exporting multiple environments at once, an individual environment can override this flag
+by setting `spec.exportJsonnetImplementation` in its `spec.json`:
+
+```json
+{
+  "apiVersion": "v1alpha1",
+  "kind": "Environment",
+  "spec": {
+    "exportJsonnetImplementation": "binary:/usr/local/bin/jsonnet"
+  }
+}
+```
+
+This accepts the same values as `--jsonnet-implementation` and takes precedence over the flag
+for that environment only.
+
 ## Performance features
 
 When exporting a large amount of environments, jsonnet evaluation can become a bottleneck. To speed up the process, Tanka provides a few optional features.
