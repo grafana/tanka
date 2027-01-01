@@ -166,6 +166,12 @@ tk apply --name us-central1 environments/monitoring-stack/main.jsonnet
 tk diff --name west2 environments/monitoring-stack/main.jsonnet
 ```
 
+An exact full name takes precedence. A unique match on complete trailing path
+components also takes precedence over partial substring matches: for example,
+`us-central1` selects `environment/us-central1` even if
+`environment/us-central1-agent` also exists. If multiple environments share the
+same trailing name, use a more specific name.
+
 For export, it is possible to use the same `--name` selector or you can do a
 recursive export while using the `--format` option:
 

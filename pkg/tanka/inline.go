@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/grafana/tanka/pkg/jsonnet/implementations/types"
 	"github.com/grafana/tanka/pkg/jsonnet/jpath"
@@ -56,6 +57,7 @@ func (i *InlineLoader) load(ctx context.Context, path string, opts LoaderOpts) (
 
 	if len(envs) > 1 {
 		names := make([]string, 0, len(envs))
+		var suffixMatches manifest.List
 		for _, e := range envs {
 			// If there's a full match on the given name, use this environment
 			name := e.Metadata().Name()
@@ -63,7 +65,15 @@ func (i *InlineLoader) load(ctx context.Context, path string, opts LoaderOpts) (
 				envs = manifest.List{e}
 				break
 			}
+			// A complete trailing path component is more specific than a
+			// substring, but only if it identifies a single environment.
+			if opts.Name != "" && strings.HasSuffix(name, "/"+opts.Name) {
+				suffixMatches = append(suffixMatches, e)
+			}
 			names = append(names, name)
+		}
+		if len(envs) > 1 && len(suffixMatches) == 1 {
+			envs = suffixMatches
 		}
 		if len(envs) > 1 {
 			sort.Strings(names)

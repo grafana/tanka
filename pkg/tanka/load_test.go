@@ -300,3 +300,36 @@ func TestGetJsonnetImplementation(t *testing.T) {
 		})
 	}
 }
+
+func TestInlineEnvironmentPathComponentSelection(t *testing.T) {
+	path := "./testdata/cases/path-inline-envs"
+	tests := []struct {
+		name string
+		want string
+	}{
+		{name: "victoriametrics", want: "abc/victoriametrics"},
+		{name: "abc/victoriametrics", want: "abc/victoriametrics"},
+		{name: "prometheus-agent", want: "prometheus-agent"},
+		{name: "metrics-agent", want: "abc/victoriametrics-agent"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Run("load", func(t *testing.T) {
+				result, err := Load(t.Context(), path, Opts{Name: tt.name})
+				require.NoError(t, err)
+				assert.Equal(t, tt.want, result.Env.Metadata.Name)
+			})
+			t.Run("peek", func(t *testing.T) {
+				env, err := Peek(t.Context(), path, Opts{Name: tt.name})
+				require.NoError(t, err)
+				assert.Equal(t, tt.want, env.Metadata.Name)
+			})
+		})
+	}
+
+	// A complete final path component in multiple environments is still ambiguous.
+	_, err := Load(t.Context(), path, Opts{Name: "prometheus"})
+	require.ErrorAs(t, err, &ErrMultipleEnvs{})
+	_, err = Peek(t.Context(), path, Opts{Name: "prometheus"})
+	require.ErrorAs(t, err, &ErrMultipleEnvs{})
+}
