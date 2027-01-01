@@ -109,16 +109,21 @@ func (e Matchers) KindsFor() ([]string, bool) {
 }
 
 // kindFromFilterPattern extracts the literal kind name from a regex pattern
-// produced by StrExps (format: "(?i)^<user-input>$"). Returns ("", false)
+// produced by StrExps (format: "(?i)^(?:<user-input>)$"). Returns ("", false)
 // when the kind portion contains regex metacharacters or cannot be determined.
 func kindFromFilterPattern(pattern string) (string, bool) {
 	// Strip the anchors added by StrExps.
-	s := strings.TrimPrefix(pattern, `(?i)^`)
-	s = strings.TrimSuffix(s, `$`)
+	s := strings.TrimPrefix(pattern, `(?i)^(?:`)
+	s = strings.TrimSuffix(s, `)$`)
+
+	// The part after a "|" can name another kind ("deployment/.*|service/.*").
+	if strings.Contains(s, "|") {
+		return "", false
+	}
 
 	kindPart, _, hasSlash := strings.Cut(s, "/")
 	if !hasSlash {
-		// No kind/name separator: pattern like "(?i)^statefulset$".
+		// No kind/name separator: pattern like "(?i)^(?:statefulset)$".
 		// KindName() always contains a slash, so this would never match a
 		// resource anyway. Return the pattern as-is so callers can include
 		// the kind if it happens to be a literal, but it won't do harm.
@@ -147,7 +152,7 @@ func StrExps(strs ...string) (Matchers, error) {
 	exps := make(Matchers, 0, len(strs))
 	for _, raw := range strs {
 		// trim exlamation mark, not supported by regex
-		s := fmt.Sprintf(`(?i)^%s$`, strings.TrimPrefix(raw, "!"))
+		s := fmt.Sprintf(`(?i)^(?:%s)$`, strings.TrimPrefix(raw, "!"))
 
 		// create regexp matcher
 		var exp Matcher

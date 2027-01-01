@@ -54,10 +54,10 @@ When using regular expressions, there are some things to watch out for:
 Tanka automatically surrounds your regular expression with line anchors:
 
 ```text
-^<your expression>$
+^(?:<your expression>)$
 ```
 
-For example, `--target 'deployment/.*'` becomes `^deployment/.*$`.
+For example, `--target 'deployment/.*'` becomes `^(?:deployment/.*)$`.
 
 #### Quoting
 
