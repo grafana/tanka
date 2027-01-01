@@ -27,7 +27,7 @@ func jsonnetImplementationFlag(fs *pflag.FlagSet, output *string) {
 
 func workflowFlags(fs *pflag.FlagSet) *workflowFlagVars {
 	v := workflowFlagVars{}
-	fs.StringVar(&v.name, "name", "", "string that only a single inline environment contains in its name")
+	fs.StringVar(&v.name, "name", "", "select an inline environment by exact name, unique trailing path components, or unique substring")
 	fs.StringSliceVarP(&v.targets, "target", "t", nil, "Regex filter on '<kind>/<name>'. See https://tanka.dev/output-filtering")
 	jsonnetImplementationFlag(fs, &v.jsonnetImplementation)
 	return &v
